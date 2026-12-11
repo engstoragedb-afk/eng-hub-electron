@@ -1,5 +1,6 @@
 import path from 'path'
 import fs from 'fs'
+import crypto from 'crypto'
 import { app, ipcMain, dialog, BrowserWindow, session, systemPreferences, shell, net } from 'electron'
 import pkg from 'electron-updater'
 const { autoUpdater } = pkg;
@@ -32,6 +33,7 @@ let isAppQuittingWithCleanup = false;
 let isExitCleanupDone = false;
 let syncedAuthSession: { token: string; apiBaseUrl: string } | null = null;
 const appWindowIds = new Set<number>();
+const deviceStore = new Store<{ deviceId?: string }>({ name: 'eng-hub-device' });
 
 const getLiveAppWindows = () => {
   return BrowserWindow.getAllWindows().filter(
@@ -336,6 +338,16 @@ ipcMain.handle('auth-session-sync', (_event, payload?: { token?: string; apiBase
     syncedAuthSession = null;
   }
   return true;
+});
+
+ipcMain.handle('get-or-create-device-id', () => {
+  const existing = deviceStore.get('deviceId');
+  if (typeof existing === 'string' && existing.trim()) {
+    return existing.trim();
+  }
+  const generated = crypto.randomUUID();
+  deviceStore.set('deviceId', generated);
+  return generated;
 });
 
 ipcMain.handle('open-external', async (_event, url: string) => {
